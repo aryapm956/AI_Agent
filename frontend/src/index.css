@@ -1,0 +1,26 @@
+/* Global Tailwind CSS imports, modal scroll containment, and animations for AgentPass UI. */
+@import "tailwindcss";
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(2, 6, 23, 0.78);
+  backdrop-filter: blur(4px);
+}
+
+@keyframes rowFlash {
+  0% {
+    background-color: rgba(99, 102, 241, 0.28);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.animate-row-flash {
+  animation: rowFlash 1.8s ease-out;
+}
