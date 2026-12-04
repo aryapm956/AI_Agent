@@ -68,6 +68,7 @@ def create_app() -> FastAPI:
             "description": "A sandbox store protected by AgentPass",
             "version": "1.0",
             "currency": "INR",
+            "auth": "bearer_jwt",
             "authentication": {
                 "type": "Bearer",
                 "header": "Authorization",
@@ -77,12 +78,14 @@ def create_app() -> FastAPI:
                 {
                     "name": "list_items",
                     "method": "GET",
+                    "path": "/store/items",
                     "endpoint": "/store/items",
+                    "scope": "shop:read",
                     "required_scope": "shop:read",
                     "description": "List available store products and their prices in INR",
                     "response_example": [
                         {
-                            "id": "item-notebook",
+                            "id": "item_1",
                             "name": "Notebook",
                             "description": "Hardcover ruled notebook",
                             "price": 200.0,
@@ -94,9 +97,15 @@ def create_app() -> FastAPI:
                 {
                     "name": "buy_item",
                     "method": "POST",
+                    "path": "/store/buy",
                     "endpoint": "/store/buy",
+                    "scope": "shop:buy",
                     "required_scope": "shop:buy",
                     "description": "Request a sandbox purchase evaluated by the AgentPass policy engine",
+                    "body": {
+                        "item_id": "string",
+                        "quantity": "number",
+                    },
                     "request_schema": {
                         "type": "object",
                         "required": ["item_id", "quantity"],
@@ -106,22 +115,26 @@ def create_app() -> FastAPI:
                         },
                     },
                     "request_example": {
-                        "item_id": "item-notebook",
+                        "item_id": "item_1",
                         "quantity": 1,
                     },
                 },
                 {
-                    "name": "get_memory",
+                    "name": "memory_get",
                     "method": "GET",
+                    "path": "/memory/{key}",
                     "endpoint": "/memory/{key}",
-                    "required_scope": None,
+                    "scope": "memory:rw",
+                    "required_scope": "memory:rw",
                     "description": "Read a key-value entry from this agent's isolated memory",
                 },
                 {
-                    "name": "set_memory",
+                    "name": "memory_put",
                     "method": "PUT",
+                    "path": "/memory/{key}",
                     "endpoint": "/memory/{key}",
-                    "required_scope": None,
+                    "scope": "memory:rw",
+                    "required_scope": "memory:rw",
                     "description": "Create or update a key-value entry in this agent's isolated memory",
                     "request_example": {
                         "value": "Preferred category: stationery",

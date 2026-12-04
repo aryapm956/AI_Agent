@@ -78,9 +78,11 @@ def _run_scenario(
             passed = response.status == expected_decision
             return SandboxScenarioResult(
                 scenario=scenario_name,
+                name=scenario_name,
                 expected=expected_decision,
                 actual=response.status,
                 status="passed" if passed else "failed",
+                passed=passed,
                 reason=response.reason or response.message,
             )
     finally:
@@ -127,4 +129,5 @@ def run_sandbox_tests_endpoint() -> SandboxRunResponse:
         passed=passed_count,
         failed=failed_count,
         results=scenarios,
+        scenarios=scenarios,
     )

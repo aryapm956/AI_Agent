@@ -124,7 +124,7 @@ def get_current_agent(
             action=action,
             reason="Agent has been revoked",
         )
-        raise AuthorizationError("Agent has been revoked", error_code="agent_revoked")
+        raise AuthenticationError("Agent has been revoked", error_code="agent_revoked")
 
     if agent.expires_at <= utc_now():
         _log_auth_denial(
@@ -141,6 +141,11 @@ def get_current_agent(
 
 def require_scope(required_scope: str) -> Callable[..., AuthenticatedAgent]:
     """Dependency factory enforcing that the authenticated agent possesses a scope."""
+    return require_any_scope(required_scope)
+
+
+def require_any_scope(*allowed_scopes: str) -> Callable[..., AuthenticatedAgent]:
+    """Dependency factory enforcing that the agent holds at least one of `allowed_scopes`."""
 
     def _dependency(
         request: Request,
@@ -148,9 +153,10 @@ def require_scope(required_scope: str) -> Callable[..., AuthenticatedAgent]:
         db: Session = Depends(get_db),
     ) -> AuthenticatedAgent:
         scopes = set(auth.agent.scopes or [])
-        if required_scope not in scopes:
+        if not any(scope in scopes for scope in allowed_scopes):
             action = _infer_action_from_request(request)
-            reason = f"Insufficient scope: requires '{required_scope}'"
+            expected = " or ".join(f"'{s}'" for s in allowed_scopes)
+            reason = f"Insufficient scope: requires {expected}"
             _log_auth_denial(
                 db,
                 agent_id=auth.agent.id,

@@ -15,6 +15,7 @@ load_dotenv(BACKEND_ROOT / ".env")
 SUPPORTED_SCOPES: tuple[str, ...] = (
     "shop:read",
     "shop:buy",
+    "memory:rw",
     "memory:read",
     "memory:write",
 )

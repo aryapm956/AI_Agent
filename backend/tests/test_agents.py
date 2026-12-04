@@ -140,7 +140,7 @@ def test_invalid_expired_and_revoked_tokens_rejected(
     after_revoke = client.get(
         "/store/items", headers={"Authorization": f"Bearer {created['token']}"}
     )
-    assert after_revoke.status_code == 403
+    assert after_revoke.status_code == 401
     assert "revoked" in after_revoke.json()["detail"].lower()
 
 

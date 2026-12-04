@@ -19,7 +19,7 @@ from app.schemas import rupees_to_paise
 
 DEMO_ITEMS: list[dict[str, object]] = [
     {
-        "id": "item-notebook",
+        "id": "item_1",
         "name": "Notebook",
         "description": "Hardcover ruled notebook for everyday notes",
         "price_rupees": 200,
@@ -27,7 +27,7 @@ DEMO_ITEMS: list[dict[str, object]] = [
         "available_stock": 100,
     },
     {
-        "id": "item-laptop",
+        "id": "item_2",
         "name": "Laptop",
         "description": "Lightweight developer laptop (sandbox catalog item)",
         "price_rupees": 900,
@@ -35,7 +35,7 @@ DEMO_ITEMS: list[dict[str, object]] = [
         "available_stock": 50,
     },
     {
-        "id": "item-keyboard",
+        "id": "item_3",
         "name": "Keyboard",
         "description": "Compact wireless mechanical keyboard",
         "price_rupees": 400,
@@ -43,7 +43,15 @@ DEMO_ITEMS: list[dict[str, object]] = [
         "available_stock": 75,
     },
     {
-        "id": "item-mouse",
+        "id": "item_4",
+        "name": "Pen Pack",
+        "description": "Smooth gel pen set for office and study",
+        "price_rupees": 50,
+        "category": "stationery",
+        "available_stock": 200,
+    },
+    {
+        "id": "item_5",
         "name": "Mouse",
         "description": "Ergonomic optical wireless mouse",
         "price_rupees": 250,
@@ -51,7 +59,7 @@ DEMO_ITEMS: list[dict[str, object]] = [
         "available_stock": 100,
     },
     {
-        "id": "item-headphones",
+        "id": "item_6",
         "name": "Headphones",
         "description": "Noise-isolating studio headphones",
         "price_rupees": 500,

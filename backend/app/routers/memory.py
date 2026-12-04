@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import re
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import begin_immediate_write, get_db, utc_now
-from app.dependencies import AuthenticatedAgent, get_current_agent
-from app.models import AgentMemory
+from app.dependencies import AuthenticatedAgent, require_admin, require_any_scope
+from app.models import Agent, AgentMemory
 from app.schemas import MemoryEntryResponse, MemoryUpsertRequest
 from app.services.audit_service import record_audit_log
 from app.utils.exceptions import NotFoundError, ValidationError
@@ -31,13 +31,46 @@ def _validate_memory_key(key: str) -> str:
 
 
 @router.get(
+    "",
+    response_model=list[MemoryEntryResponse],
+    dependencies=[Depends(require_admin)],
+    summary="Owner view of memory entries for a selected agent",
+)
+def list_agent_memory_query_endpoint(
+    agent_id: str = Query(..., description="Agent ID whose memory entries should be returned"),
+    db: Session = Depends(get_db),
+) -> list[MemoryEntryResponse]:
+    """Owner/dashboard endpoint returning memory entries for `?agent_id=...`."""
+    agent = db.scalar(select(Agent).where(Agent.id == agent_id))
+    if agent is None:
+        raise NotFoundError(f"Agent '{agent_id}' not found", error_code="agent_not_found")
+
+    rows = list(
+        db.scalars(
+            select(AgentMemory)
+            .where(AgentMemory.agent_id == agent.id)
+            .order_by(AgentMemory.updated_at.desc())
+        ).all()
+    )
+    return [
+        MemoryEntryResponse(
+            agent_id=row.agent_id,
+            key=row.key,
+            value=row.value,
+            updated_at=row.updated_at,
+        )
+        for row in rows
+    ]
+
+
+@router.get(
     "/{key}",
     response_model=MemoryEntryResponse,
     summary="Retrieve a memory value for the authenticated agent",
 )
 def get_memory_endpoint(
     key: str,
-    auth: AuthenticatedAgent = Depends(get_current_agent),
+    auth: AuthenticatedAgent = Depends(require_any_scope("memory:rw", "memory:read")),
     db: Session = Depends(get_db),
 ) -> MemoryEntryResponse:
     """Read an isolated key-value memory entry scoped strictly to the authenticated agent."""
@@ -95,7 +128,7 @@ def get_memory_endpoint(
 def upsert_memory_endpoint(
     key: str,
     payload: MemoryUpsertRequest,
-    auth: AuthenticatedAgent = Depends(get_current_agent),
+    auth: AuthenticatedAgent = Depends(require_any_scope("memory:rw", "memory:write")),
     db: Session = Depends(get_db),
 ) -> MemoryEntryResponse:
     """Create or update an agent-isolated memory key-value pair."""

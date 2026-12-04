@@ -76,6 +76,9 @@ class AgentSummaryResponse(BaseModel):
     id: str
     name: str
     scopes: list[str]
+    budget: float
+    spent: float
+    remaining: float
     total_budget: float
     spent_amount: float
     reserved_pending_amount: float
@@ -140,7 +143,9 @@ class PurchaseResponse(BaseModel):
     """Structured outcome returned by POST /store/buy."""
 
     status: Literal["approved", "denied", "pending_approval"]
+    result: Literal["approved", "denied", "pending_approval"]
     purchase_id: str | None = None
+    approval_id: str | None = None
     amount: float
     remaining_budget: float | None = None
     reason: str | None = None
@@ -284,9 +289,11 @@ class SandboxScenarioResult(BaseModel):
     """Result of a single policy scenario executed inside the sandbox."""
 
     scenario: str
+    name: str
     expected: str
     actual: str
     status: Literal["passed", "failed"]
+    passed: bool
     reason: str
 
 
@@ -298,3 +305,4 @@ class SandboxRunResponse(BaseModel):
     passed: int
     failed: int
     results: list[SandboxScenarioResult]
+    scenarios: list[SandboxScenarioResult]

@@ -117,7 +117,9 @@ def execute_purchase(
         audit_event.publish()
         return PurchaseResponse(
             status="denied",
+            result="denied",
             purchase_id=purchase.id,
+            approval_id=None,
             amount=total_amount_rupees,
             remaining_budget=paise_to_rupees(
                 max(0, agent.total_budget - agent.spent_amount - reserved_paise)
@@ -175,9 +177,12 @@ def execute_purchase(
         audit_event.publish()
         return PurchaseResponse(
             status="approved",
+            result="approved",
             purchase_id=purchase.id,
+            approval_id=None,
             amount=total_amount_rupees,
             remaining_budget=paise_to_rupees(evaluation.remaining_budget_paise),
+            reason=evaluation.reason,
             message="Purchase approved successfully",
         )
 
@@ -208,9 +213,12 @@ def execute_purchase(
         audit_event.publish()
         return PurchaseResponse(
             status="pending_approval",
+            result="pending_approval",
             purchase_id=purchase.id,
+            approval_id=approval.id,
             amount=total_amount_rupees,
             remaining_budget=paise_to_rupees(evaluation.remaining_budget_paise),
+            reason=evaluation.reason,
             message="Human approval required",
         )
 
@@ -230,7 +238,9 @@ def execute_purchase(
     audit_event.publish()
     return PurchaseResponse(
         status="denied",
+        result="denied",
         purchase_id=purchase.id,
+        approval_id=None,
         amount=total_amount_rupees,
         remaining_budget=paise_to_rupees(evaluation.remaining_budget_paise),
         reason=evaluation.reason,

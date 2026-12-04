@@ -23,7 +23,7 @@ def _setup_pending_keyboard(
 
     buy = client.post(
         "/store/buy",
-        json={"item_id": "item-keyboard", "quantity": 1},  # ₹400
+        json={"item_id": "item_3", "quantity": 1},  # ₹400
         headers=agent_headers,
     )
     assert buy.status_code == 200
@@ -48,7 +48,7 @@ def test_budget_reserved_while_pending_prevents_overspend(
     # Attempting to buy ₹250 mouse must be denied because ₹400 is reserved
     buy_mouse = client.post(
         "/store/buy",
-        json={"item_id": "item-mouse", "quantity": 1},
+        json={"item_id": "item_5", "quantity": 1},
         headers=agent_headers,
     )
     assert buy_mouse.status_code == 200
@@ -75,7 +75,7 @@ def test_human_denial_releases_reserved_budget(
     # Now ₹600 is available again, so ₹250 mouse succeeds!
     buy_mouse = client.post(
         "/store/buy",
-        json={"item_id": "item-mouse", "quantity": 1},
+        json={"item_id": "item_5", "quantity": 1},
         headers=agent_headers,
     )
     assert buy_mouse.status_code == 200

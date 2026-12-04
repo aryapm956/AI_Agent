@@ -1,14 +1,23 @@
-// Real HTTP + SSE client calling the AgentPass backend defined in docs/API_CONTRACT.md.
+// Real HTTP + SSE client calling the AgentPass backend.
 
 const BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '');
+const ADMIN_API_KEY = import.meta.env.VITE_ADMIN_API_KEY || '';
+
+function buildAdminHeaders(extraHeaders = {}) {
+  const headers = {
+    'Content-Type': 'application/json',
+    ...extraHeaders,
+  };
+  if (ADMIN_API_KEY) {
+    headers['X-Admin-Key'] = ADMIN_API_KEY;
+  }
+  return headers;
+}
 
 async function request(path, options = {}) {
   const response = await fetch(`${BASE_URL}${path}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
     ...options,
+    headers: buildAdminHeaders(options.headers),
   });
 
   let data = null;
@@ -22,7 +31,8 @@ async function request(path, options = {}) {
   }
 
   if (!response.ok) {
-    const message = (data && data.error) || `Request failed with status ${response.status}`;
+    const message =
+      (data && (data.error || data.detail)) || `Request failed with status ${response.status}`;
     throw new Error(message);
   }
 
@@ -58,32 +68,80 @@ export function decideApproval(approvalId, decision) {
   });
 }
 
-export function listAudit(limit = 100) {
-  return request(`/audit?limit=${encodeURIComponent(limit)}`);
+export async function listAudit(limit = 100) {
+  const data = await request(`/audit?limit=${encodeURIComponent(limit)}`);
+  return Array.isArray(data) ? data : data?.items || [];
 }
 
 export function subscribeAuditStream(onEvent, onStatusChange) {
-  const source = new EventSource(`${BASE_URL}/audit/stream`);
+  let activeSource = null;
+  let reconnectTimer = null;
+  let closed = false;
 
-  source.onopen = () => {
-    onStatusChange?.('connected');
-  };
+  const connect = async () => {
+    if (closed) return;
+    onStatusChange?.('reconnecting');
 
-  source.onmessage = (event) => {
     try {
-      const entry = JSON.parse(event.data);
-      onEvent?.(entry);
+      const ticketRes = await request('/audit/stream-ticket', { method: 'POST' });
+      if (closed) return;
+
+      const streamUrl = `${BASE_URL}/audit/stream?ticket=${encodeURIComponent(ticketRes.ticket)}`;
+      const source = new EventSource(streamUrl);
+      activeSource = source;
+
+      source.onopen = () => {
+        onStatusChange?.('connected');
+      };
+
+      const handleMessage = (event) => {
+        try {
+          const entry = JSON.parse(event.data);
+          onEvent?.(entry);
+        } catch {
+          // Ignore malformed keepalive or non-JSON frames
+        }
+      };
+
+      source.onmessage = handleMessage;
+      source.addEventListener('audit', handleMessage);
+
+      source.onerror = () => {
+        source.close();
+        if (activeSource === source) {
+          activeSource = null;
+        }
+        onStatusChange?.('reconnecting');
+        if (!closed && !reconnectTimer) {
+          reconnectTimer = setTimeout(() => {
+            reconnectTimer = null;
+            connect();
+          }, 2500);
+        }
+      };
     } catch {
-      // Ignore malformed keepalive or non-JSON frames
+      onStatusChange?.('reconnecting');
+      if (!closed && !reconnectTimer) {
+        reconnectTimer = setTimeout(() => {
+          reconnectTimer = null;
+          connect();
+        }, 3000);
+      }
     }
   };
 
-  source.onerror = () => {
-    onStatusChange?.('reconnecting');
-  };
+  connect();
 
   return () => {
-    source.close();
+    closed = true;
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    if (activeSource) {
+      activeSource.close();
+      activeSource = null;
+    }
   };
 }
 

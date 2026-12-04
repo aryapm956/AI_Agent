@@ -70,13 +70,8 @@ async def stream_audit_logs_endpoint(request: Request) -> StreamingResponse:
 
     async def event_generator():
         try:
-            connected_payload = json.dumps(
-                {
-                    "message": "Connected to AgentPass live audit stream",
-                    "timestamp": utc_now().isoformat(),
-                }
-            )
-            yield f"event: connected\ndata: {connected_payload}\n\n"
+            # SSE comment keeps connection open cleanly without triggering EventSource.onmessage
+            yield f": connected {utc_now().isoformat()}\n\n"
 
             while True:
                 if await request.is_disconnected():
@@ -87,10 +82,9 @@ async def stream_audit_logs_endpoint(request: Request) -> StreamingResponse:
                     )
                     event_id = event_data.get("id", "")
                     serialized = json.dumps(event_data)
-                    yield f"event: audit\nid: {event_id}\ndata: {serialized}\n\n"
+                    yield f"id: {event_id}\ndata: {serialized}\n\n"
                 except asyncio.TimeoutError:
-                    heartbeat_payload = json.dumps({"timestamp": utc_now().isoformat()})
-                    yield f"event: heartbeat\ndata: {heartbeat_payload}\n\n"
+                    yield f": heartbeat {utc_now().isoformat()}\n\n"
         except asyncio.CancelledError:
             raise
         finally:

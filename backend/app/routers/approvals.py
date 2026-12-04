@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Literal
-
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
@@ -15,6 +13,7 @@ from app.schemas import (
     ApprovalItemResponse,
 )
 from app.services import approval_service
+from app.utils.exceptions import ValidationError
 
 router = APIRouter(prefix="/approvals", tags=["Approvals"], dependencies=[Depends(require_admin)])
 
@@ -25,14 +24,20 @@ router = APIRouter(prefix="/approvals", tags=["Approvals"], dependencies=[Depend
     summary="List approval requests (defaults to pending)",
 )
 def list_approvals_endpoint(
-    status: Literal["pending", "approved", "denied", "all"] = Query(
+    status: str = Query(
         default="pending",
-        description="Filter approvals by status (`pending`, `approved`, `denied`, or `all`).",
+        description="Filter approvals by status (`pending`, `approved`, `denied`, `all`, or empty for all).",
     ),
     db: Session = Depends(get_db),
 ) -> list[ApprovalItemResponse]:
     """Return pending or historical approval requests for the owner dashboard."""
-    return approval_service.list_approvals(db, status_filter=status)
+    normalized = status.strip().lower() or "all"
+    if normalized not in {"pending", "approved", "denied", "all"}:
+        raise ValidationError(
+            "Invalid status filter; expected pending, approved, denied, or all",
+            error_code="invalid_status_filter",
+        )
+    return approval_service.list_approvals(db, status_filter=normalized)
 
 
 @router.post(

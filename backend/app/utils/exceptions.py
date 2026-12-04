@@ -66,6 +66,6 @@ def register_exception_handlers(app: FastAPI) -> None:
         headers = {"WWW-Authenticate": "Bearer"} if exc.status_code == 401 else None
         return JSONResponse(
             status_code=exc.status_code,
-            content={"detail": exc.message, "error_code": exc.error_code},
+            content={"detail": exc.message, "error": exc.message, "error_code": exc.error_code},
             headers=headers,
         )

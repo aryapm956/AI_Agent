@@ -5,12 +5,17 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 
-def _create_agent(client: TestClient, admin_headers: dict[str, str], name: str) -> dict:
+def _create_agent(
+    client: TestClient,
+    admin_headers: dict[str, str],
+    name: str,
+    scopes: list[str] | None = None,
+) -> dict:
     resp = client.post(
         "/agents",
         json={
             "name": name,
-            "scopes": ["shop:read", "shop:buy"],
+            "scopes": scopes if scopes is not None else ["shop:read", "shop:buy", "memory:rw"],
             "budget": 500,
             "expires_in_hours": 24,
         },
@@ -73,12 +78,26 @@ def test_memory_crud_and_isolation_between_agents(
         == "Preferred category: books"
     )
 
-    # Admin dashboard can list memory entries for a specific agent
+    # Admin dashboard can list memory entries for a specific agent (both endpoints)
     admin_view = client.get(f"/agents/{agent_a['id']}/memory", headers=admin_headers)
     assert admin_view.status_code == 200
     assert admin_view.json()["agent_id"] == agent_a["id"]
     assert len(admin_view.json()["entries"]) == 1
     assert admin_view.json()["entries"][0]["value"] == "Preferred category: books"
+
+    query_view = client.get(f"/memory?agent_id={agent_a['id']}", headers=admin_headers)
+    assert query_view.status_code == 200
+    assert len(query_view.json()) == 1
+    assert query_view.json()[0]["value"] == "Preferred category: books"
+
+
+def test_memory_requires_memory_scope(
+    client: TestClient, admin_headers: dict[str, str]
+) -> None:
+    no_mem = _create_agent(client, admin_headers, "NoMem Agent", scopes=["shop:read"])
+    headers = {"Authorization": f"Bearer {no_mem['token']}"}
+    assert client.put("/memory/k", json={"value": "v"}, headers=headers).status_code == 403
+    assert client.get("/memory/k", headers=headers).status_code == 403
 
 
 def test_memory_key_and_size_validation(

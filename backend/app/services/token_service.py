@@ -55,14 +55,21 @@ def get_reserved_pending_map(db: Session) -> dict[str, int]:
 def build_agent_summary(agent: Agent, reserved_paise: int) -> AgentSummaryResponse:
     """Convert an Agent ORM row and reserved amount into an API summary."""
     remaining_paise = max(0, agent.total_budget - agent.spent_amount - reserved_paise)
+    total_rupees = paise_to_rupees(agent.total_budget) or 0.0
+    spent_rupees = paise_to_rupees(agent.spent_amount) or 0.0
+    reserved_rupees = paise_to_rupees(reserved_paise) or 0.0
+    remaining_rupees = paise_to_rupees(remaining_paise) or 0.0
     return AgentSummaryResponse(
         id=agent.id,
         name=agent.name,
         scopes=list(agent.scopes),
-        total_budget=paise_to_rupees(agent.total_budget) or 0.0,
-        spent_amount=paise_to_rupees(agent.spent_amount) or 0.0,
-        reserved_pending_amount=paise_to_rupees(reserved_paise) or 0.0,
-        remaining_budget=paise_to_rupees(remaining_paise) or 0.0,
+        budget=total_rupees,
+        spent=spent_rupees,
+        remaining=remaining_rupees,
+        total_budget=total_rupees,
+        spent_amount=spent_rupees,
+        reserved_pending_amount=reserved_rupees,
+        remaining_budget=remaining_rupees,
         approval_threshold=paise_to_rupees(agent.approval_threshold) or 0.0,
         created_at=agent.created_at,
         expires_at=agent.expires_at,
@@ -119,14 +126,18 @@ def create_agent(db: Session, payload: AgentCreateRequest) -> AgentCreateRespons
     db.refresh(agent)
     audit_entry.publish()
 
+    total_rupees = paise_to_rupees(agent.total_budget) or 0.0
     return AgentCreateResponse(
         id=agent.id,
         name=agent.name,
         scopes=list(agent.scopes),
-        total_budget=paise_to_rupees(agent.total_budget) or 0.0,
+        budget=total_rupees,
+        spent=0.0,
+        remaining=total_rupees,
+        total_budget=total_rupees,
         spent_amount=0.0,
         reserved_pending_amount=0.0,
-        remaining_budget=paise_to_rupees(agent.total_budget) or 0.0,
+        remaining_budget=total_rupees,
         approval_threshold=paise_to_rupees(agent.approval_threshold) or 0.0,
         created_at=agent.created_at,
         expires_at=agent.expires_at,

@@ -26,8 +26,8 @@ def test_audit_log_creation_filtering_and_ordering(
     headers = {"Authorization": f"Bearer {agent['token']}"}
 
     client.get("/store/items", headers=headers)
-    client.post("/store/buy", json={"item_id": "item-notebook", "quantity": 1}, headers=headers)
-    client.post("/store/buy", json={"item_id": "item-laptop", "quantity": 1}, headers=headers)
+    client.post("/store/buy", json={"item_id": "item_1", "quantity": 1}, headers=headers)
+    client.post("/store/buy", json={"item_id": "item_2", "quantity": 1}, headers=headers)
 
     all_logs = client.get(
         "/audit", params={"agent_id": agent["id"]}, headers=admin_headers
