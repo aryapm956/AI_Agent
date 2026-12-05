@@ -56,6 +56,12 @@ export function revokeAgent(agentId) {
   });
 }
 
+export function deleteAgent(agentId) {
+  return request(`/agents/${encodeURIComponent(agentId)}`, {
+    method: 'DELETE',
+  });
+}
+
 export function listApprovals(status = 'pending') {
   const query = status ? `?status=${encodeURIComponent(status)}` : '';
   return request(`/approvals${query}`);

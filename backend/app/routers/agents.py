@@ -12,6 +12,7 @@ from app.models import Agent, AgentMemory
 from app.schemas import (
     AgentCreateRequest,
     AgentCreateResponse,
+    AgentDeleteResponse,
     AgentMemoryListResponse,
     AgentRevokeResponse,
     AgentSummaryResponse,
@@ -58,6 +59,19 @@ def revoke_agent_endpoint(
 ) -> AgentRevokeResponse:
     """Revoke an agent in the database, invalidating its JWT and blocking pending approvals."""
     return token_service.revoke_agent(db, agent_id)
+
+
+@router.delete(
+    "/{agent_id}",
+    response_model=AgentDeleteResponse,
+    summary="Delete an agent record while preserving audit history",
+)
+def delete_agent_endpoint(
+    agent_id: str,
+    db: Session = Depends(get_db),
+) -> AgentDeleteResponse:
+    """Delete an agent and its purchases/memory while keeping audit logs intact."""
+    return token_service.delete_agent(db, agent_id)
 
 
 @router.get(

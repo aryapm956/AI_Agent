@@ -1,7 +1,7 @@
 // Agents page: create scoped/budgeted agent passports, copy one-time token, and revoke agents.
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { KeyRound, Plus, RefreshCw, ShieldAlert, ShieldOff } from 'lucide-react';
-import { createAgent, listAgents, revokeAgent } from '../api/client';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { EyeOff, KeyRound, Plus, RefreshCw, ShieldAlert, ShieldOff, Trash2 } from 'lucide-react';
+import { createAgent, deleteAgent, listAgents, revokeAgent } from '../api/client';
 import CopyButton from '../components/CopyButton';
 import EmptyState from '../components/EmptyState';
 import ErrorBanner from '../components/ErrorBanner';
@@ -57,6 +57,12 @@ export default function AgentsPage({ onDataChange }) {
   const [revoking, setRevoking] = useState(false);
   const revokeDialogRef = useRef(null);
 
+  // Delete confirmation modal & hide inactive toggle
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const deleteDialogRef = useRef(null);
+  const [hideInactive, setHideInactive] = useState(false);
+
   const [toast, setToast] = useState(null);
 
   const showToast = (message, type = 'success') => {
@@ -92,6 +98,22 @@ export default function AgentsPage({ onDataChange }) {
       revokeDialogRef.current.showModal();
     }
   }, [revokeTarget]);
+
+  useEffect(() => {
+    if (deleteTarget && deleteDialogRef.current && !deleteDialogRef.current.open) {
+      deleteDialogRef.current.showModal();
+    }
+  }, [deleteTarget]);
+
+  const visibleAgents = useMemo(() => {
+    if (!hideInactive) return agents;
+    return agents.filter((agent) => (agent.status || '').toLowerCase() === 'active');
+  }, [agents, hideInactive]);
+
+  const inactiveCount = useMemo(
+    () => agents.filter((agent) => (agent.status || '').toLowerCase() !== 'active').length,
+    [agents]
+  );
 
   const toggleScope = (scopeId) => {
     setScopes((prev) =>
@@ -171,6 +193,31 @@ export default function AgentsPage({ onDataChange }) {
       showToast(err.message || 'Failed to revoke agent.', 'error');
     } finally {
       setRevoking(false);
+    }
+  };
+
+  const closeDeleteModal = () => {
+    if (deleteDialogRef.current?.open) {
+      deleteDialogRef.current.close();
+      deleteDialogRef.current.returnValue = '';
+    }
+    setDeleteTarget(null);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await deleteAgent(deleteTarget.id);
+      const deletedName = deleteTarget.name;
+      closeDeleteModal();
+      showToast(`Deleted "${deletedName}". Audit logs preserved.`);
+      await fetchAgents();
+      onDataChange?.();
+    } catch (err) {
+      showToast(err.message || 'Failed to delete agent.', 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -306,9 +353,33 @@ export default function AgentsPage({ onDataChange }) {
 
       {/* Agents list */}
       <section className="space-y-3">
-        <h2 className="text-sm font-medium uppercase tracking-wider text-slate-400">
-          Registered Agents ({agents.length})
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-medium uppercase tracking-wider text-slate-400">
+            Registered Agents ({visibleAgents.length}
+            {hideInactive && inactiveCount > 0 ? ` of ${agents.length}` : ''})
+          </h2>
+
+          {agents.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setHideInactive((prev) => !prev)}
+              aria-pressed={hideInactive}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                hideInactive
+                  ? 'border-indigo-500/50 bg-indigo-500/15 text-indigo-300'
+                  : 'border-slate-800 bg-slate-900 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+              }`}
+            >
+              <EyeOff className="h-3.5 w-3.5" />
+              {hideInactive ? 'Showing active only' : 'Hide expired & revoked'}
+              {inactiveCount > 0 && (
+                <span className="rounded-full bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
+                  {inactiveCount}
+                </span>
+              )}
+            </button>
+          )}
+        </div>
 
         {error && <ErrorBanner message={error} onRetry={fetchAgents} />}
 
@@ -321,9 +392,14 @@ export default function AgentsPage({ onDataChange }) {
             title="No agents issued yet"
             description="Create your first agent passport above to generate a signed token."
           />
+        ) : visibleAgents.length === 0 ? (
+          <EmptyState
+            title="All agents are expired or revoked"
+            description='Turn off "Showing active only" above to view or delete inactive agents.'
+          />
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
-            {agents.map((agent) => {
+            {visibleAgents.map((agent) => {
               const spentPct =
                 agent.budget > 0 ? Math.min(100, Math.round((agent.spent / agent.budget) * 100)) : 0;
               const isRevoked = agent.status === 'revoked';
@@ -379,22 +455,34 @@ export default function AgentsPage({ onDataChange }) {
                     </div>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between border-t border-slate-800/80 pt-3.5 text-xs">
+                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-800/80 pt-3.5 text-xs">
                     <span className="text-slate-400">
                       Expires:{' '}
                       <span className="font-medium text-slate-200">
                         {formatRelativeExpiry(agent.expires_at, agent.status)}
                       </span>
                     </span>
-                    <button
-                      type="button"
-                      disabled={isRevoked}
-                      onClick={() => setRevokeTarget(agent)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:border-slate-800 disabled:bg-slate-800/60 disabled:text-slate-500"
-                    >
-                      <ShieldOff className="h-3.5 w-3.5" />
-                      {isRevoked ? 'Revoked' : 'Revoke'}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={isRevoked}
+                        onClick={() => setRevokeTarget(agent)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:border-slate-800 disabled:bg-slate-800/60 disabled:text-slate-500"
+                      >
+                        <ShieldOff className="h-3.5 w-3.5" />
+                        {isRevoked ? 'Revoked' : 'Revoke'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(agent)}
+                        aria-label={`Delete ${agent.name}`}
+                        title="Delete agent"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/70 px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:border-rose-500/40 hover:bg-rose-500/15 hover:text-rose-300"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete
+                      </button>
+                    </div>
                   </div>
                 </article>
               );
@@ -495,6 +583,47 @@ export default function AgentsPage({ onDataChange }) {
                 className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-rose-500 disabled:opacity-50"
               >
                 {revoking ? 'Revoking...' : 'Revoke Agent'}
+              </button>
+            </div>
+          </div>
+        )}
+      </dialog>
+
+      {/* Delete confirmation native modal dialog */}
+      <dialog
+        ref={deleteDialogRef}
+        aria-labelledby="delete-modal-title"
+        onClose={closeDeleteModal}
+        className="m-auto w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 text-slate-100 shadow-2xl"
+      >
+        {deleteTarget && (
+          <div className="space-y-4">
+            <div>
+              <h1 id="delete-modal-title" className="text-lg font-semibold text-slate-100">
+                Delete {deleteTarget.name}?
+              </h1>
+              <p className="mt-1.5 text-sm text-slate-400">
+                This permanently removes agent <span className="font-mono text-slate-300">{deleteTarget.id}</span> along with its purchases and memory. Existing audit logs are preserved.
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                autoFocus
+                disabled={deleting}
+                onClick={closeDeleteModal}
+                className="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 transition hover:bg-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={confirmDelete}
+                className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-rose-500 disabled:opacity-50"
+              >
+                {deleting ? 'Deleting...' : 'Delete Agent'}
               </button>
             </div>
           </div>

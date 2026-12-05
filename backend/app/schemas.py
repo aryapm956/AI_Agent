@@ -108,6 +108,15 @@ class AgentRevokeResponse(BaseModel):
     message: str
 
 
+class AgentDeleteResponse(BaseModel):
+    """Confirmation returned when an agent is deleted."""
+
+    id: str
+    name: str
+    deleted: bool
+    message: str
+
+
 # ---------------------------------------------------------------------------
 # Store & Purchases
 # ---------------------------------------------------------------------------

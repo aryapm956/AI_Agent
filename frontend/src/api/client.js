@@ -9,6 +9,7 @@ const activeApi = isMockMode ? mockApi : realApi;
 export const listAgents = (...args) => activeApi.listAgents(...args);
 export const createAgent = (...args) => activeApi.createAgent(...args);
 export const revokeAgent = (...args) => activeApi.revokeAgent(...args);
+export const deleteAgent = (...args) => activeApi.deleteAgent(...args);
 export const listApprovals = (...args) => activeApi.listApprovals(...args);
 export const decideApproval = (...args) => activeApi.decideApproval(...args);
 export const listAudit = (...args) => activeApi.listAudit(...args);

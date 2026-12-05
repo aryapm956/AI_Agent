@@ -5,14 +5,15 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.database import begin_immediate_write, utc_now
-from app.models import Agent, Purchase
+from app.models import Agent, AuditLog, Purchase
 from app.schemas import (
     AgentCreateRequest,
     AgentCreateResponse,
+    AgentDeleteResponse,
     AgentRevokeResponse,
     AgentSummaryResponse,
     paise_to_rupees,
@@ -191,4 +192,44 @@ def revoke_agent(db: Session, agent_id: str) -> AgentRevokeResponse:
         revoked_at=agent.revoked_at or now,
         status="revoked",
         message="Agent revoked successfully",
+    )
+
+
+def delete_agent(db: Session, agent_id: str) -> AgentDeleteResponse:
+    """Delete an agent and its purchases/memory while preserving audit history."""
+    begin_immediate_write(db)
+    agent = db.scalar(
+        select(Agent).where(Agent.id == agent_id).execution_options(populate_existing=True)
+    )
+    if agent is None:
+        db.rollback()
+        raise NotFoundError(f"Agent '{agent_id}' not found", error_code="agent_not_found")
+
+    agent_name = agent.name
+    previous_status = compute_agent_status(agent)
+
+    # Preserve historical audit entries before deleting the agent record.
+    db.execute(
+        update(AuditLog).where(AuditLog.agent_id == agent.id).values(agent_id=None)
+    )
+
+    audit_entry = record_audit_log(
+        db,
+        agent_id=None,
+        agent_name=agent_name,
+        action="agent:delete",
+        amount_paise=None,
+        result="approved",
+        reason="Agent deleted by owner",
+        metadata={"deleted_agent_id": agent.id, "previous_status": previous_status},
+    )
+    db.delete(agent)
+    db.commit()
+    audit_entry.publish()
+
+    return AgentDeleteResponse(
+        id=agent_id,
+        name=agent_name,
+        deleted=True,
+        message="Agent deleted successfully",
     )

@@ -316,6 +316,25 @@ export async function revokeAgent(agentId) {
   return { id: target.id, status: 'revoked' };
 }
 
+export async function deleteAgent(agentId) {
+  await delay();
+  const idx = agents.findIndex((a) => a.id === agentId);
+  if (idx === -1) {
+    throw new Error('Agent not found.');
+  }
+  const [removed] = agents.splice(idx, 1);
+  delete memoryByAgent[agentId];
+  pushAuditRow({
+    agent_id: null,
+    agent_name: removed.name,
+    action: 'agent:delete',
+    amount: 0,
+    result: 'approved',
+    reason: 'deleted by owner',
+  });
+  return { id: removed.id, name: removed.name, deleted: true };
+}
+
 export async function listApprovals(status = 'pending') {
   await delay(300);
   const filtered = status ? approvals.filter((item) => item.status === status) : approvals;

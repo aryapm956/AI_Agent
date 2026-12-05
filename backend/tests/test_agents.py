@@ -150,3 +150,59 @@ def test_admin_endpoints_require_valid_admin_key(client: TestClient) -> None:
     assert client.get("/approvals").status_code == 401
     assert client.get("/audit").status_code == 401
     assert client.post("/sandbox/run").status_code == 401
+
+
+def test_delete_agent_removes_agent_and_preserves_audit_history(
+    client: TestClient, admin_headers: dict[str, str]
+) -> None:
+    created = client.post(
+        "/agents",
+        json={
+            "name": "Disposable Agent",
+            "scopes": ["shop:read", "shop:buy", "memory:rw"],
+            "budget": 1000,
+            "expires_in_hours": 24,
+        },
+        headers=admin_headers,
+    ).json()
+    agent_id = created["id"]
+    agent_headers = {"Authorization": f"Bearer {created['token']}"}
+
+    # Generate purchase, memory, and revocation before deletion
+    assert (
+        client.post(
+            "/store/buy",
+            json={"item_id": "item_1", "quantity": 1},
+            headers=agent_headers,
+        ).status_code
+        == 200
+    )
+    assert (
+        client.put(
+            "/memory/note",
+            json={"value": "hello"},
+            headers=agent_headers,
+        ).status_code
+        == 200
+    )
+    assert client.post(f"/agents/{agent_id}/revoke", headers=admin_headers).status_code == 200
+
+    delete_resp = client.delete(f"/agents/{agent_id}", headers=admin_headers)
+    assert delete_resp.status_code == 200
+    assert delete_resp.json()["deleted"] is True
+    assert delete_resp.json()["id"] == agent_id
+
+    # Agent no longer listed, and second delete returns 404
+    assert all(a["id"] != agent_id for a in client.get("/agents", headers=admin_headers).json())
+    assert client.delete(f"/agents/{agent_id}", headers=admin_headers).status_code == 404
+
+    # Audit logs are preserved with agent_name + new agent:delete entry
+    audit = client.get("/audit", headers=admin_headers).json()
+    actions = [row["action"] for row in audit["items"]]
+    assert "agent:delete" in actions
+    assert "agent:revoke" in actions
+    assert "store:buy" in actions
+    assert any(
+        row["action"] == "agent:delete" and row["agent_name"] == "Disposable Agent"
+        for row in audit["items"]
+    )
