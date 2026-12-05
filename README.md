@@ -32,7 +32,7 @@ What makes AgentPass **agent-native**:
 - **Fine-Grained Scopes:** Restrict capabilities per agent (`shop:read`, `shop:buy`, `memory:rw`).
 - **Hard Budget Caps:** Track `budget`, `spent`, and `remaining` balance in real time with automatic denial when over budget.
 - **Human-in-the-Loop Approvals:** Purchases above `Rs.300` pause in `pending_approval` until the owner clicks **Approve** or **Deny** in the dashboard.
-- **One-Click Revocation:** Instantly revoke any agent token so subsequent API calls fail immediately (`401`).
+- **One-Click Revocation & Cleanup:** Instantly revoke any agent token so subsequent API calls fail immediately (`401`), filter out expired/revoked agents in the UI, or delete old agents while preserving audit logs.
 - **Live Audit Trail (SSE):** Stream every action (`approved`, `denied`, `pending_approval`, `revoked`) to the dashboard in real time via Server-Sent Events.
 - **Agent Memory Inspector:** Let agents store/read key-value preferences (`memory:rw`) while giving owners full read-only visibility.
 - **Built-in Policy Sandbox:** Run automated end-to-end policy verification scenarios directly from the UI.
@@ -85,34 +85,46 @@ flowchart LR
 
 | Layer | Technology |
 | :--- | :--- |
-| **Frontend** | React 18, Vite, Tailwind CSS, React Router, Lucide Icons |
+| **Frontend** | React 18, Vite, Tailwind CSS, React Router (`react-router-dom`), Lucide Icons (`lucide-react`) |
 | **Demo Agent** | Python, `google-genai` (Gemini API function calling), `requests`, `python-dotenv` |
-| **Backend** | FastAPI, SQLite, PyJWT, Server-Sent Events *(see `/backend/README.md`)* |
+| **Backend** | FastAPI, Uvicorn, SQLite, SQLAlchemy ORM, Pydantic v2, PyJWT, Server-Sent Events (SSE), Pytest, HTTPX *(see [backend/README.md](backend/README.md))* |
 | **API Contract** | Open-spec Markdown contract (`docs/API_CONTRACT.md`) + JSON Manifest (`/.well-known/agent.json`) |
 
 ---
 
 ## Install and Run
 
-### 1. Frontend (`/frontend`)
+### 1. Backend (`/backend`)
+
+```bash
+cd backend
+python -m venv .venv
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+# macOS/Linux:        source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+# Edit .env to set JWT_SECRET_KEY and ADMIN_API_KEY
+python scripts/seed_data.py
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Run backend tests:
+```bash
+pytest -v
+```
+
+### 2. Frontend (`/frontend`)
 
 ```bash
 cd frontend
 npm install
 cp .env.example .env
-npm run dev
+# Ensure VITE_ADMIN_API_KEY in frontend/.env matches ADMIN_API_KEY in backend/.env (and VITE_USE_MOCK=false)
+npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-- By default, `frontend/.env` sets `VITE_USE_MOCK=true`, allowing the entire dashboard (agents, approvals, live SSE-simulated audit stream, memory, and sandbox tests) to run in-memory with zero backend dependencies.
-- To connect to the live FastAPI backend, update `frontend/.env`:
-  ```env
-  VITE_API_URL=http://localhost:8000
-  VITE_USE_MOCK=false
-  ```
-
-### 2. Backend (`/backend`)
-
-See `/backend/README.md` (built separately by backend teammate according to [docs/API_CONTRACT.md](docs/API_CONTRACT.md)).
+- Open `http://127.0.0.1:5173` in your browser (Swagger API docs: `http://127.0.0.1:8000/docs`).
+- To run the dashboard standalone without a backend, set `VITE_USE_MOCK=true` in `frontend/.env`.
 
 ### 3. Demo Agent (`/agent`)
 
@@ -147,25 +159,25 @@ python demo_agent.py --no-llm
 
 ## AI Tools, Models & Libraries Used
 
-- **Google Antigravity** — AI-assisted architecture, frontend, contract, and agent development
+- **Google Antigravity** — AI-assisted architecture, backend, frontend integration, testing, and agent development
 - **Gemini API (`google-genai`)** — Function-calling AI shopping agent (`gemini-2.5-flash`)
-- **Frontend:** React 18, Vite, Tailwind CSS, `react-router-dom`, `lucide-react`
-- **Backend:** FastAPI, SQLite, PyJWT
+- **Frontend:** React 18, Vite 6, Tailwind CSS v4, `react-router-dom`, `lucide-react`
+- **Backend:** Python 3.11+, FastAPI, Uvicorn, SQLite, SQLAlchemy 2.x, Pydantic v2, PyJWT, `python-dotenv`, Server-Sent Events (`StreamingResponse`), Pytest, HTTPX
 - **Agent HTTP / Env:** `requests`, `python-dotenv`
 
 ---
 
 ## Team
 
-- **[Team Member 1 Name]** — Frontend, Demo Agent, API Contract & Documentation
-- **[Team Member 2 Name]** — Backend Policy Engine, Auth & Sandbox Ledger
+- **Arya P M** — Frontend, Demo Agent, API Contract & Documentation
+- **Neethu Suresh** — Backend Policy Engine, JWT Auth, Approvals, Audit SSE & Integration
 
 ---
 
 ## Links
 
-- **Live Demo:** `[Add deployed demo URL]`
-- **Demo Video:** `[Add walkthrough video URL]`
+- **GitHub Repository:** https://github.com/aryapm956/AI_Agent
+- **Demo Video:** https://drive.google.com/file/d/1vZqScOp5okuhxutRPm4qwu_4diTaR_Eo/view?usp=drivesdk
 
 ---
 
